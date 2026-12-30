@@ -1,5 +1,7 @@
 // src/main.rs
-use clap::{Parser, ValueEnum};
+mod cli;
+
+use cli::{Args, RunMode};
 use nzm_cmd::daily_routine::DailyRoutineApp;
 use nzm_cmd::hardware::{create_driver, DriverType, InputDriver};
 use nzm_cmd::human::HumanDriver;
@@ -13,27 +15,6 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-
-#[derive(ValueEnum, Clone, Debug, Default, PartialEq)]
-enum RunMode {
-    #[default]
-    Loop,
-    Once,
-    Daily,
-}
-
-#[derive(Parser, Debug)]
-#[command(author, version, about, long_about = None)]
-struct Args {
-    #[arg(short, long, default_value = "COM3")]
-    port: String,
-
-    #[arg(short, long, default_value = "loop")]
-    mode: RunMode,
-
-    #[arg(long)]
-    test: Option<String>,
-}
 
 const TD_RECORD_FILE: &str = "td_record.txt";
 
@@ -115,6 +96,18 @@ fn main() {
             "scroll" => run_scroll_test(human_driver),
             "combo" => run_combo_test(human_driver),
             _ => println!("❌ 未知测试模式"),
+        }
+        return;
+    }
+
+    if let Some(target) = args.target.as_deref() {
+        println!("🎯 非交互目标: {}", target);
+        println!("📋 执行模式: {:?}", args.mode);
+        println!("⏳ 1秒后执行...");
+        thread::sleep(Duration::from_secs(1));
+        match args.mode {
+            RunMode::Daily => execute_daily(Arc::clone(&human_driver), Arc::clone(&engine)),
+            _ => execute_target(target, Arc::clone(&human_driver), Arc::clone(&engine)),
         }
         return;
     }
